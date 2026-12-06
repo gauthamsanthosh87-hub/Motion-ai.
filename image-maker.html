@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f17">
+<title>Image Maker</title>
+<script async src="https://js.puter.com/v2/"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d0f17;color:#fff;font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    padding:max(16px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom))}
+  main{max-width:440px;margin:0 auto}
+  h1{font-size:16px;letter-spacing:.05em;margin:0 0 24px}h1 span{color:#c084fc}
+  h2{font-size:30px;line-height:1.15;margin:0}h2 span{color:#93a5fd}
+  .sub{color:#9ca3af;margin:12px 0 24px}
+  .panel{background:#171927;border:1px solid #2c2e3e;border-radius:16px;padding:20px}
+  label{display:block;font-size:13px;color:#d1d5db;margin:16px 0 6px}
+  label:first-child{margin-top:0}
+  .drop{display:flex;align-items:center;justify-content:center;text-align:center;min-height:110px;padding:12px;
+    border:2px dashed #4b5563;border-radius:12px;cursor:pointer;margin:0;overflow:hidden;color:#fff;font-size:15px}
+  .drop.over,.drop:hover{background:#ffffff0d;border-color:#a855f7}
+  .drop:focus-within{outline:2px solid #a855f7}
+  .drop img{max-width:100%;max-height:220px;border-radius:8px}
+  .file{position:absolute;opacity:0;width:1px;height:1px}
+  select,input[type=text],textarea,button,.btn{width:100%;font:inherit;color:#fff;background:#1f2233;border:1px solid #4b5563;border-radius:10px;padding:11px}
+  textarea{resize:vertical;min-height:84px}
+  button,.btn{cursor:pointer;display:block;text-align:center;text-decoration:none}
+  .primary{background:linear-gradient(90deg,#9333ea,#2563eb);border:0;font-weight:700;margin-top:20px}
+  button:disabled{opacity:.5;cursor:default}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .out{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:12px;background:#000}
+  .msg{font-size:13px;color:#fbbf24;min-height:1.2em;margin:8px 0 0}
+  #status{text-align:center;color:#9ca3af;font-size:13px;min-height:1.2em;margin:12px 0 0}
+  .check{display:flex;gap:8px;align-items:center;font-size:13px;color:#9ca3af;margin-top:16px}
+  .check input{width:auto}
+  .out{margin-bottom:12px}
+  .btn.off{opacity:.45;pointer-events:none}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1><span>✦</span> Image Maker</h1>
+  <h2>Describe it.<br><span>Get an image.</span></h2>
+  <p class="sub">Type what you want. Add a style image if you want the result to look like it. Your text and style image are sent to Puter to make the picture.</p>
+
+  <div class="panel">
+    <label for="prompt">Prompt (what to draw)</label>
+    <textarea id="prompt" maxlength="1000" placeholder="A lion in the jungle, cinematic light"></textarea>
+    <label>Style reference (optional)</label>
+    <label class="drop" id="styleDrop"><span id="styleText">+ Tap or drop a style image</span><img id="styleThumb" alt="Style reference" hidden><input class="file" type="file" id="styleInput" accept="image/*"></label>
+    <p class="msg" id="styleMsg" role="status"></p>
+    <button type="button" id="removeStyle" hidden>Remove style</button>
+    <label for="shape">Shape</label>
+    <select id="shape"><option value="9:16 vertical">9:16 Shorts/Reels</option><option value="16:9 horizontal">16:9 YouTube</option><option value="1:1 square">1:1 Square</option></select>
+    <button type="button" class="primary" id="go">Generate image</button>
+    <p id="status" role="status"></p>
+  </div>
+  <div id="result" style="margin-top:20px">
+    <img class="out" id="out" alt="Generated image" hidden>
+    <a class="btn off" id="download" aria-disabled="true">Download image</a>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('status').textContent = t;
+function pickImage(kind, onload) {
+  const drop = $(kind + 'Drop'), msg = $(kind + 'Msg');
+  const load = file => {
+    if (!file) return;
+    msg.textContent = 'Loading image…';
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { $(kind + 'Thumb').src = url; $(kind + 'Thumb').hidden = false; $(kind + 'Text').hidden = true; msg.textContent = ''; onload(file); };
+    img.onerror = () => msg.textContent = 'This browser cannot read that file. Try a JPG or PNG.';
+    img.src = url;
+  };
+  $(kind + 'Input').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); load(e.dataTransfer.files[0]); };
+}
+function clearImage(kind) {
+  $(kind + 'Thumb').hidden = true; $(kind + 'Text').hidden = false; $(kind + 'Msg').textContent = '';
+}
+function puterReady() {
+  if (!/^https?:$/.test(location.protocol)) { say('Generating only works when this page is opened from a website link (https://…). You opened it as a file on your phone.'); return false; }
+  if (!window.puter) { say('Could not reach Puter. Check your internet and reload.'); return false; }
+  return true;
+}
+const errText = e => e?.error?.message || e?.message || e?.error?.code || e?.code || (typeof e === 'string' ? e : '') || 'no reason given. Sign-in may have been cancelled, or your free allowance is used up. ' + (() => { try { return JSON.stringify(e).slice(0, 150); } catch (_) { return ''; } })();
+function dropBox(kind, text) {
+  return `<label class="drop" id="${kind}Drop"><span id="${kind}Text">${text}</span><img id="${kind}Thumb" alt="" hidden><input class="file" type="file" id="${kind}Input" accept="image/*"></label><p class="msg" id="${kind}Msg" role="status"></p>`;
+}
+
+let style = null;
+pickImage('style', f => { style = f; $('removeStyle').hidden = false; });
+$('removeStyle').onclick = () => { style = null; clearImage('style'); $('removeStyle').hidden = true; };
+$('go').onclick = async () => {
+  const prompt = $('prompt').value.trim();
+  if (!prompt) return say('Type what you want to see first.');
+  if (!puterReady()) return;
+  $('go').disabled = true; $('out').hidden = true; $('download').classList.add('off');
+  say('Generating… sign in to Puter if a window opens.');
+  const shape = $('shape').value;
+  let text = prompt + `. Composition: ${shape} image.`;
+  const opts = { model: 'gemini-3.1-flash-image' };
+  if (style) {
+    text = 'Use the attached image only as a style reference (colours, lighting, texture, art style). Do not copy its subject. Create: ' + text;
+    opts.input_image = style;
+  }
+  try {
+    const img = await puter.ai.txt2img(text, opts);
+    const blob = await (await fetch(img.src)).blob();
+    const url = URL.createObjectURL(blob);
+    $('out').src = url; $('out').hidden = false; $('download').href = url; $('download').download = 'image.png'; $('download').classList.remove('off');
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    say('Done!');
+  } catch (e) { console.error(e); say('Could not generate: ' + errText(e)); }
+  $('go').disabled = false;
+};
+</script>
+</body>
+</html>
